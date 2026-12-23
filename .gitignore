@@ -1,0 +1,20 @@
+# 每个人自己的连接配置，绝对不要提交
+config.json
+config.local.json
+
+# 运行时生成的本地状态
+jobs.json
+server.port
+server.pid
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# 编辑器 / 系统文件
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

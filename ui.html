@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>GPU 控制台 · 实验室 AI 集群</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --line:#2a2f3a;
+    --fg:#e6e9ef; --dim:#8b93a7; --accent:#4c8dff; --ok:#3fb950;
+    --warn:#d29922; --bad:#f85149;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);
+       font:13px/1.55 "Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  header{display:flex;align-items:center;gap:14px;padding:11px 18px;
+         background:var(--panel);border-bottom:1px solid var(--line)}
+  header h1{margin:0;font-size:15px;font-weight:600}
+  header .host{color:var(--dim);font-family:Consolas,monospace;font-size:12px}
+  header .spacer{flex:1}
+  button{background:var(--panel2);color:var(--fg);border:1px solid var(--line);
+         border-radius:6px;padding:6px 12px;cursor:pointer;font-size:12px}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;
+                 font-weight:600;padding:9px 18px;font-size:13px}
+  button.primary:disabled{opacity:.45;cursor:not-allowed}
+  button.mini{padding:2px 7px;font-size:11px}
+  button.danger:hover{border-color:var(--bad);color:var(--bad)}
+  .tabs{display:flex;gap:4px;padding:10px 18px 0;background:var(--panel);
+        border-bottom:1px solid var(--line)}
+  .tab{padding:8px 16px;border:1px solid transparent;border-bottom:none;
+       border-radius:8px 8px 0 0;color:var(--dim);background:transparent;
+       cursor:pointer;font-size:13px}
+  .tab:hover{color:var(--fg)}
+  .tab.active{background:var(--bg);border-color:var(--line);color:var(--fg);font-weight:600}
+  .sub{display:flex;gap:6px;margin-bottom:12px;align-items:center}
+  .sub button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  main{padding:14px}
+  .grid2{display:grid;grid-template-columns:minmax(360px,1.1fr) minmax(340px,1fr);gap:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;
+        overflow:hidden;display:flex;flex-direction:column}
+  .card h2{margin:0;padding:9px 14px;font-size:12px;font-weight:600;
+           color:var(--dim);border-bottom:1px solid var(--line);
+           text-transform:uppercase;letter-spacing:.5px;display:flex;
+           align-items:center;gap:8px}
+  .card h2 .spacer{flex:1}
+  .card .body{padding:12px 14px}
+  .path{font-family:Consolas,monospace;font-size:12px;color:var(--dim);
+        padding:6px 10px;background:var(--panel2);border-radius:6px;
+        word-break:break-all;margin-bottom:8px}
+  .listing{max-height:420px;overflow:auto;min-height:120px}
+  .listing.drag{outline:2px dashed var(--accent);outline-offset:-4px;background:#12203a}
+  .row{display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:5px;
+       cursor:pointer;white-space:nowrap}
+  .row:hover{background:var(--panel2)}
+  .row.sel{background:#12305e}
+  .row .ico{width:15px;text-align:center;flex:none}
+  .row .nm{overflow:hidden;text-overflow:ellipsis;flex:1}
+  .row .sz{color:var(--dim);font-size:11px;font-family:Consolas,monospace}
+  .row .acts{display:none;gap:4px}
+  .row:hover .acts{display:flex}
+  .row.py .nm{color:#8fd0ff}
+  .row.sh .nm{color:#b8e6a0}
+  .f{margin-bottom:11px}
+  .f label{display:block;font-size:11px;color:var(--dim);margin-bottom:4px}
+  input,select,textarea{width:100%;background:var(--panel2);color:var(--fg);
+       border:1px solid var(--line);border-radius:6px;padding:7px 9px;
+       font-size:12px;font-family:inherit}
+  textarea{font-family:Consolas,monospace;resize:vertical;min-height:56px}
+  input[readonly]{color:var(--dim)}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px}
+  .hint{color:var(--dim);font-size:11px;margin-top:6px;line-height:1.6}
+  .chk{display:flex;align-items:center;gap:8px;margin-bottom:11px}
+  .chk input{width:auto}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th{text-align:left;color:var(--dim);font-weight:500;font-size:11px;
+     padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  td{padding:6px 8px;border-bottom:1px solid #20242d;font-family:Consolas,monospace;
+     white-space:nowrap}
+  td.grow{font-family:inherit;max-width:340px;overflow:hidden;text-overflow:ellipsis}
+  tr.sel td{background:#12305e}
+  .st{padding:1px 7px;border-radius:9px;font-size:11px;font-family:inherit;display:inline-block}
+  .st.R{background:#12351f;color:var(--ok)}
+  .st.PD{background:#3a2f10;color:var(--warn)}
+  .st.CG,.st.CD,.st.F{background:#3a1f1f;color:var(--bad)}
+  .st.done{background:#232833;color:var(--dim)}
+  .st.mix{background:#33280f;color:var(--warn)}
+  .st.idle{background:#12351f;color:var(--ok)}
+  .st.alloc{background:#3a1f1f;color:var(--bad)}
+  pre{margin:0;padding:12px 14px;background:#0b0d11;max-height:330px;
+      overflow:auto;font:12px/1.5 Consolas,monospace;white-space:pre-wrap;
+      word-break:break-all;color:#c9d1d9}
+  .toast{position:fixed;right:16px;bottom:16px;max-width:520px;padding:11px 15px;
+    border-radius:8px;background:var(--panel2);border:1px solid var(--line);
+    font-size:12px;white-space:pre-wrap;box-shadow:0 6px 24px #0008;z-index:9}
+  .toast.ok{border-color:var(--ok)} .toast.bad{border-color:var(--bad)}
+  .empty{color:var(--dim);padding:14px;font-size:12px}
+  .span2{grid-column:1/-1}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+         gap:12px;margin-bottom:16px}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:13px 15px}
+  .kpi .k{color:var(--dim);font-size:11px;margin-bottom:5px}
+  .kpi .v{font-size:23px;font-weight:600;font-family:Consolas,monospace}
+  .kpi .v small{font-size:12px;color:var(--dim);font-weight:400}
+  .bar{height:8px;background:#232833;border-radius:5px;overflow:hidden;
+       min-width:110px;display:inline-block;vertical-align:middle}
+  .bar i{display:block;height:100%;background:var(--accent)}
+  .bar i.warn{background:var(--warn)} .bar i.bad{background:var(--bad)}
+  .bar i.ok{background:var(--ok)}
+  .muted{color:var(--dim)}
+  .upbox{margin-top:10px;display:none}
+  .upbox.on{display:block}
+  .upbox .line{display:flex;justify-content:space-between;font-size:11px;color:var(--dim)}
+</style>
+</head>
+<body>
+<header>
+  <h1>GPU 控制台</h1>
+  <span class="host" id="cluster">读取配置中…</span>
+  <span class="spacer"></span>
+  <span class="host" id="stamp"></span>
+  <button onclick="refreshAll()">刷新</button>
+</header>
+
+<nav class="tabs">
+  <button class="tab active" data-tab="submit" onclick="switchTab('submit')">提交作业</button>
+  <button class="tab" data-tab="status" onclick="switchTab('status')">GPU 状态</button>
+  <button class="tab" data-tab="quota" onclick="switchTab('quota')">容量</button>
+</nav>
+
+<!-- ================= 提交作业 ================= -->
+<main id="tab-submit">
+  <div class="grid2">
+    <section class="card">
+      <h2>集群上的代码
+        <span class="spacer"></span>
+        <button class="mini" onclick="doMkdir()">新建文件夹</button>
+        <button class="mini" onclick="fileInput.click()">上传文件</button>
+        <button class="mini" onclick="dirInput.click()">上传文件夹</button>
+      </h2>
+      <div class="body" style="padding-bottom:0">
+        <div class="path" id="curpath">读取配置中…</div>
+        <div style="display:flex;gap:6px;margin-bottom:8px">
+          <button class="mini" onclick="goUp()">↑ 上一级</button>
+          <button class="mini" onclick="browse(ROOT)">⌂ 个人目录</button>
+          <button class="mini" id="datasetbtn" style="display:none"
+                  onclick="browse(IVIF_DIR)">📂 数据集</button>
+        </div>
+        <div id="recent" style="margin-bottom:8px"></div>
+      </div>
+      <div class="listing" id="listing"></div>
+      <div class="body" style="padding-top:8px">
+        <div class="upbox" id="upbox">
+          <div class="line"><span id="uptext">准备上传…</span><span id="uppct">0%</span></div>
+          <div class="bar" style="width:100%"><i id="upbar" style="width:0%"></i></div>
+        </div>
+        <div class="hint" id="listhint">把文件或文件夹直接拖到这里即可上传。</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>运行配置</h2>
+      <div class="body">
+        <div class="f"><label>脚本（在左边点选，可留空）</label>
+          <input id="script" readonly placeholder="点左边任意文件"></div>
+        <div class="f"><label>运行目录</label><input id="workdir" readonly></div>
+        <div class="f">
+          <label>运行命令（可自由编辑）</label>
+          <textarea id="command" placeholder="$HOME/envs/myenv/bin/python -u train.py --epoch 50"></textarea>
+        </div>
+        <div class="f">
+          <label>Python 解释器（用于填入命令）</label>
+          <div style="display:flex;gap:6px">
+            <select id="python" style="flex:1"></select>
+            <button class="mini" onclick="insertPython()">填入</button>
+          </div>
+        </div>
+        <div class="f"><label>容器镜像</label><select id="image"></select></div>
+        <div class="grid3">
+          <div class="f"><label>GPU 数量（0=只用 CPU）</label>
+            <input id="gpus" type="number" min="0" max="8" value="1"></div>
+          <div class="f"><label>时限（分钟）</label><input id="minutes" type="number" min="1" value="60"></div>
+          <div class="f"><label>CPU 核数</label><input id="cpus" type="number" min="1" value="4"></div>
+        </div>
+        <div class="f"><label>作业名（留空取脚本名）</label><input id="name" placeholder="train"></div>
+        <div class="chk">
+          <input type="checkbox" id="nohup">
+          <label for="nohup" style="margin:0">用 nohup 后台运行</label>
+        </div>
+        <div class="hint" style="margin-top:-6px;margin-bottom:10px">
+          Slurm 作业本来就是脱离终端的，关掉 VS Code 也不会死，所以<b>通常不用勾</b>。
+          勾了会把命令包一层 nohup 并把输出另写到 <code>logs/&lt;作业名&gt;.nohup.log</code>。
+        </div>
+        <button class="primary" id="runbtn" onclick="submitJob()">提交到 GPU</button>
+        <div class="hint">
+          命令会原样写进 <code>&lt;运行目录&gt;/logs/&lt;作业名&gt;.run.sh</code>，
+          再交给 srun 在容器里执行。日志在 <code>logs/&lt;作业名&gt;-&lt;作业号&gt;.out</code>。
+        </div>
+      </div>
+    </section>
+
+    <section class="card span2">
+      <h2>我的作业</h2>
+      <div id="jobs"><div class="empty">加载中…</div></div>
+    </section>
+
+    <section class="card span2">
+      <h2>日志 <span class="host" id="logtitle"></span></h2>
+      <pre id="log">点上面的「日志」按钮查看输出。</pre>
+    </section>
+  </div>
+</main>
+
+<!-- ================= GPU 状态 ================= -->
+<main id="tab-status" style="display:none">
+  <div class="sub">
+    <button class="on" id="sub-overview" onclick="switchSub('overview')">总览</button>
+    <button id="sub-usage" onclick="switchSub('usage')">占用</button>
+    <button id="sub-queue" onclick="switchSub('queue')">排队</button>
+    <span class="spacer" style="flex:1"></span>
+    <span class="muted" id="statusstamp"></span>
+  </div>
+  <div class="cards" id="kpis"></div>
+  <div id="view-overview"><section class="card"><h2>分区状态</h2><pre id="sinfo">读取中…</pre></section></div>
+  <div id="view-usage" style="display:none">
+    <section class="card" style="margin-bottom:14px">
+      <h2>各节点 GPU 占用</h2><div id="nodetable"><div class="empty">读取中…</div></div></section>
+    <section class="card">
+      <h2>正在使用 GPU 的任务</h2><div id="runningtable"><div class="empty">读取中…</div></div></section>
+  </div>
+  <div id="view-queue" style="display:none">
+    <section class="card" style="margin-bottom:14px">
+      <h2>排队中的任务</h2><div id="pendingtable"><div class="empty">读取中…</div></div></section>
+    <section class="card"><h2>我自己的任务</h2>
+      <div id="minetable"><div class="empty">读取中…</div></div></section>
+  </div>
+</main>
+
+<!-- ================= 容量 ================= -->
+<main id="tab-quota" style="display:none">
+  <div class="cards" id="qkpis"></div>
+  <section class="card" style="margin-bottom:14px">
+    <h2>个人配额 <span class="host" id="quotastamp"></span></h2>
+    <div class="body" id="quotabody"><div class="empty">读取中…</div></div>
+  </section>
+  <section class="card">
+    <h2>各目录占用
+      <span class="spacer"></span>
+      <button class="mini" onclick="loadUsage()">开始统计（较慢）</button>
+    </h2>
+    <div id="usagetable"><div class="empty">点右上角按钮统计每个目录占了多少。</div></div>
+  </section>
+</main>
+
+<input type="file" id="fileInput" multiple style="display:none">
+<input type="file" id="dirInput" webkitdirectory style="display:none">
+
+<script>
+let ROOT = "";
+// 可选快捷入口：由 config.json 的 dataset_dir 指定，留空则不显示按钮。
+let IVIF_DIR = "";
+let SHARED_STORAGE = "/mnt/jfs";
+let cur = "", parent = "", selected = null;
+let logTimer = null, logJob = null, statusTimer = null;
+let activeTab = "submit", activeSub = "overview";
+let cmdDirty = false;
+
+const fileInput = document.getElementById("fileInput");
+const dirInput = document.getElementById("dirInput");
+
+function toast(msg, kind) {
+  const el = document.createElement("div");
+  el.className = "toast " + (kind || "");
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), kind === "bad" ? 9000 : 5000);
+}
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"]/g, c =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+function fmtSize(n) {
+  if (n < 1024) return n + "B";
+  if (n < 1048576) return (n / 1024).toFixed(1) + "K";
+  if (n < 1073741824) return (n / 1048576).toFixed(1) + "M";
+  return (n / 1073741824).toFixed(2) + "G";
+}
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const j = await r.json();
+  if (j.error) throw new Error(j.error);
+  return j;
+}
+
+/* ---------------- 标签 ---------------- */
+function switchTab(name) {
+  activeTab = name;
+  document.querySelectorAll(".tab").forEach(t =>
+    t.classList.toggle("active", t.dataset.tab === name));
+  ["submit", "status", "quota"].forEach(t =>
+    document.getElementById("tab-" + t).style.display = t === name ? "" : "none");
+  if (name === "status") { loadStatus(); startStatusTimer(); } else stopStatusTimer();
+  if (name === "quota") loadQuota();
+}
+function switchSub(name) {
+  activeSub = name;
+  ["overview", "usage", "queue"].forEach(s =>
+    document.getElementById("sub-" + s).classList.toggle("on", s === name));
+  ["overview", "usage", "queue"].forEach(s =>
+    document.getElementById("view-" + s).style.display = s === name ? "" : "none");
+}
+function startStatusTimer() {
+  stopStatusTimer();
+  statusTimer = setInterval(() => { if (activeTab === "status") loadStatus(); }, 10000);
+}
+function stopStatusTimer() { if (statusTimer) { clearInterval(statusTimer); statusTimer = null; } }
+function refreshAll() {
+  if (activeTab === "submit") { loadMeta(); loadJobs(); browse(cur); }
+  else if (activeTab === "status") loadStatus();
+  else loadQuota();
+}
+
+/* ---------------- 文件浏览 ---------------- */
+async function browse(path) {
+  document.getElementById("listing").innerHTML = '<div class="empty">读取中…</div>';
+  try {
+    const d = await api("/api/list?path=" + encodeURIComponent(path));
+    cur = d.path; parent = d.parent; ROOT = d.root;
+    document.getElementById("curpath").textContent = cur;
+    const inside = (cur === ROOT || cur.indexOf(ROOT + "/") === 0);
+    document.getElementById("listhint").textContent = inside
+      ? "把文件或文件夹直接拖到这里即可上传。"
+      : "只读区域（个人目录之外）：只能浏览，上传 / 新建 / 删除会被服务器拒绝。";
+    const box = document.getElementById("listing");
+    box.innerHTML = "";
+    if (!d.entries.length) { box.innerHTML = '<div class="empty">（空目录，可以拖文件进来上传）</div>'; return; }
+    for (const e of d.entries) {
+      const row = document.createElement("div");
+      let cls = "row";
+      if (!e.dir) cls += e.name.endsWith(".py") ? " py" : (e.name.endsWith(".sh") ? " sh" : "");
+      const full = cur.replace(/\/$/, "") + "/" + e.name;
+      if (!e.dir && selected === full) cls += " sel";
+      row.className = cls;
+      row.innerHTML = '<span class="ico">' + (e.dir ? "📁" : "📄") + '</span>' +
+        '<span class="nm"></span><span class="sz">' + (e.dir ? "" : fmtSize(e.size)) + '</span>' +
+        '<span class="acts"></span>';
+      row.querySelector(".nm").textContent = e.name;
+      row.onclick = () => { e.dir ? browse(full) : pick(full, row); };
+      const acts = row.querySelector(".acts");
+      const bR = document.createElement("button");
+      bR.className = "mini"; bR.textContent = "改名";
+      bR.onclick = ev => { ev.stopPropagation(); doRename(full, e.name); };
+      const bD = document.createElement("button");
+      bD.className = "mini danger"; bD.textContent = "删除";
+      bD.onclick = ev => { ev.stopPropagation(); doDelete(full, e.name); };
+      acts.appendChild(bR); acts.appendChild(bD);
+      box.appendChild(row);
+    }
+  } catch (err) {
+    document.getElementById("listing").innerHTML =
+      '<div class="empty">读取失败：' + esc(err.message) + '</div>';
+  }
+}
+function goUp() { browse(parent); }
+function pick(full, row) {
+  selected = full;
+  document.querySelectorAll("#listing .row").forEach(r => r.classList.remove("sel"));
+  row.classList.add("sel");
+  document.getElementById("script").value = full;
+  const dir = full.substring(0, full.lastIndexOf("/"));
+  const wd = document.getElementById("workdir");
+  if (dir === ROOT || dir.indexOf(ROOT + "/") === 0) {
+    wd.value = dir;
+  } else if (!wd.value) {
+    // 数据集等只读目录不能当运行目录，退回个人目录
+    wd.value = ROOT;
+  }
+  const base = full.substring(full.lastIndexOf("/") + 1).replace(/\.[^.]+$/, "");
+  document.getElementById("name").value = base;
+  autoFillCommand();
+}
+function autoFillCommand() {
+  if (cmdDirty) return;
+  const py = document.getElementById("python").value;
+  const s = document.getElementById("script").value;
+  if (!py || !s) return;
+  const fname = s.substring(s.lastIndexOf("/") + 1);
+  document.getElementById("command").value = py + " -u " + fname;
+}
+function insertPython() {
+  const py = document.getElementById("python").value;
+  const ta = document.getElementById("command");
+  ta.value = ta.value.trim() ? (py + " -u " + ta.value.trim()) : py;
+  cmdDirty = true;
+}
+document.getElementById("command").addEventListener("input", () => { cmdDirty = true; });
+document.getElementById("python").addEventListener("change", autoFillCommand);
+
+/* ---------------- 文件管理 ---------------- */
+async function doMkdir() {
+  const name = prompt("新文件夹名字：");
+  if (!name) return;
+  try {
+    await api("/api/mkdir", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path: cur, name }) });
+    toast("已创建 " + name, "ok"); browse(cur);
+  } catch (e) { toast("创建失败：" + e.message, "bad"); }
+}
+async function doDelete(path, name) {
+  if (!confirm("确定删除 " + name + " ？\n（文件夹会连同里面所有内容一起删掉，不可恢复）")) return;
+  try {
+    await api("/api/delete", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path }) });
+    toast("已删除 " + name, "ok"); browse(cur);
+  } catch (e) { toast("删除失败：" + e.message, "bad"); }
+}
+async function doRename(path, name) {
+  const nn = prompt("重命名为：", name);
+  if (!nn || nn === name) return;
+  try {
+    await api("/api/rename", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path, name: nn }) });
+    toast("已重命名", "ok"); browse(cur);
+  } catch (e) { toast("重命名失败：" + e.message, "bad"); }
+}
+
+/* ---------------- 上传 ---------------- */
+const listingEl = document.getElementById("listing");
+["dragenter", "dragover"].forEach(ev => listingEl.addEventListener(ev, e => {
+  e.preventDefault(); e.stopPropagation(); listingEl.classList.add("drag");
+}));
+["dragleave", "drop"].forEach(ev => listingEl.addEventListener(ev, e => {
+  e.preventDefault(); e.stopPropagation();
+  if (ev === "dragleave" && listingEl.contains(e.relatedTarget)) return;
+  listingEl.classList.remove("drag");
+}));
+listingEl.addEventListener("drop", async e => {
+  const entries = [];
+  const items = e.dataTransfer.items;
+  if (items && items.length && items[0].webkitGetAsEntry) {
+    for (const it of items) {
+      const en = it.webkitGetAsEntry();
+      if (en) entries.push(en);
+    }
+  }
+  if (!entries.length) {
+    const fs = Array.from(e.dataTransfer.files || []).map(f => ({ file: f, rel: f.name }));
+    return uploadAll(fs);
+  }
+  const out = [];
+  for (const en of entries) out.push(...await walkEntry(en, ""));
+  uploadAll(out);
+});
+function walkEntry(entry, prefix) {
+  return new Promise(resolve => {
+    if (entry.isFile) {
+      entry.file(f => resolve([{ file: f, rel: prefix + entry.name }]), () => resolve([]));
+    } else if (entry.isDirectory) {
+      const reader = entry.createReader();
+      let all = [];
+      const step = () => reader.readEntries(async ents => {
+        if (!ents.length) {
+          const out = [];
+          for (const en of all) out.push(...await walkEntry(en, prefix + entry.name + "/"));
+          return resolve(out);
+        }
+        all = all.concat(ents);
+        step();
+      }, () => resolve([]));
+      step();
+    } else resolve([]);
+  });
+}
+fileInput.addEventListener("change", () => {
+  uploadAll(Array.from(fileInput.files).map(f => ({ file: f, rel: f.name })));
+  fileInput.value = "";
+});
+dirInput.addEventListener("change", () => {
+  uploadAll(Array.from(dirInput.files).map(f => ({ file: f, rel: f.webkitRelativePath || f.name })));
+  dirInput.value = "";
+});
+
+async function uploadAll(items) {
+  if (!items.length) return;
+  const box = document.getElementById("upbox");
+  const bar = document.getElementById("upbar");
+  const txt = document.getElementById("uptext");
+  const pctEl = document.getElementById("uppct");
+  box.classList.add("on");
+  let done = 0, bytes = 0;
+  const total = items.length;
+  for (const it of items) {
+    const parts = it.rel.split("/");
+    const name = parts.pop();
+    const sub = parts.join("/");
+    const dir = sub ? (cur.replace(/\/$/, "") + "/" + sub) : cur;
+    txt.textContent = "上传 " + (done + 1) + "/" + total + "：" + it.rel;
+    pctEl.textContent = Math.round(done / total * 100) + "%";
+    bar.style.width = Math.round(done / total * 100) + "%";
+    try {
+      const sent = await uploadOne(it.file, dir, name, frac => {
+        const p = (done + frac) / total * 100;
+        bar.style.width = p + "%";
+        pctEl.textContent = Math.round(p) + "%";
+      });
+      bytes += sent;
+    } catch (e) {
+      toast("上传失败 " + it.rel + "：" + e.message, "bad");
+    }
+    done++;
+  }
+  bar.style.width = "100%";
+  pctEl.textContent = "100%";
+  txt.textContent = "完成：" + total + " 个文件，" + fmtSize(bytes);
+  toast("上传完成：" + total + " 个文件", "ok");
+  setTimeout(() => box.classList.remove("on"), 4000);
+  browse(cur);
+}
+function uploadOne(file, dir, name, onFrac) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/upload");
+    xhr.setRequestHeader("X-Remote-Dir", encodeURIComponent(dir));
+    xhr.setRequestHeader("X-Remote-Name", encodeURIComponent(name));
+    xhr.upload.onprogress = ev => { if (ev.lengthComputable) onFrac(ev.loaded / ev.total); };
+    xhr.onload = () => {
+      let j = {};
+      try { j = JSON.parse(xhr.responseText); } catch (e) { }
+      if (xhr.status === 200 && j.ok) resolve(j.bytes || file.size);
+      else reject(new Error(j.error || ("HTTP " + xhr.status)));
+    };
+    xhr.onerror = () => reject(new Error("网络错误"));
+    xhr.send(file);
+  });
+}
+
+/* ---------------- 元信息 ---------------- */
+async function loadConfig() {
+  try {
+    const d = await api("/api/config");
+    ROOT = d.root || "";
+    IVIF_DIR = d.dataset_dir || "";
+    SHARED_STORAGE = d.shared_storage || "/mnt/jfs";
+    document.getElementById("cluster").textContent =
+      d.host + (d.ssh_port ? ":" + d.ssh_port : "");
+    const btn = document.getElementById("datasetbtn");
+    if (IVIF_DIR) {
+      btn.style.display = "";
+      btn.title = IVIF_DIR;
+    } else {
+      btn.style.display = "none";
+    }
+  } catch (err) {
+    toast("读取本地配置失败：" + err.message, "bad");
+  }
+}
+async function loadMeta() {
+  try {
+    const d = await api("/api/meta");
+    ROOT = d.root;
+    fill("image", d.images, d.default_image);
+    fill("python", d.pythons, d.default_py);
+    const rec = document.getElementById("recent");
+    rec.innerHTML = "";
+    (d.recent || []).forEach(p => {
+      const b = document.createElement("button");
+      b.className = "mini";
+      b.textContent = "📁 " + p.split("/").filter(Boolean).pop();
+      b.title = p;
+      b.style.marginRight = "5px";
+      b.onclick = () => browse(p);
+      rec.appendChild(b);
+    });
+  } catch (err) { toast("读取集群信息失败：" + err.message, "bad"); }
+}
+function fill(id, list, def) {
+  const sel = document.getElementById(id);
+  sel.innerHTML = "";
+  let hit = false;
+  for (const v of list) {
+    const o = document.createElement("option");
+    o.value = v; o.textContent = v;
+    if (v === def) { o.selected = true; hit = true; }
+    sel.appendChild(o);
+  }
+  if (!hit && list.length) sel.value = list[0];
+}
+
+/* ---------------- 提交 ---------------- */
+async function submitJob() {
+  const btn = document.getElementById("runbtn");
+  btn.disabled = true; btn.textContent = "提交中…";
+  try {
+    const d = await api("/api/submit", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        script: document.getElementById("script").value,
+        workdir: document.getElementById("workdir").value,
+        command: document.getElementById("command").value,
+        image: document.getElementById("image").value,
+        gpus: document.getElementById("gpus").value,
+        minutes: document.getElementById("minutes").value,
+        cpus: document.getElementById("cpus").value,
+        name: document.getElementById("name").value,
+        nohup: document.getElementById("nohup").checked,
+      }),
+    });
+    toast("已提交，作业号 " + d.jobid + "\n日志：" + d.out_log, "ok");
+    await loadJobs();
+    showLog(d.jobid);
+  } catch (err) { toast("提交失败：" + err.message, "bad"); }
+  finally { btn.disabled = false; btn.textContent = "提交到 GPU"; }
+}
+
+/* ---------------- 作业列表 ---------------- */
+const STATE_CN = { PD: "排队", R: "运行", CG: "结束中", CD: "已完成",
+                   F: "失败", CA: "已取消", S: "挂起" };
+async function loadJobs() {
+  const box = document.getElementById("jobs");
+  try {
+    const d = await api("/api/jobs");
+    if (!d.jobs.length) { box.innerHTML = '<div class="empty">还没有作业。</div>'; return; }
+    const t = document.createElement("table");
+    t.innerHTML = "<thead><tr><th>作业号</th><th>名称</th><th>状态</th><th>已运行</th>" +
+      "<th>节点</th><th>GPU</th><th>提交时间</th><th class='grow'>命令</th><th></th></tr></thead>";
+    const tb = document.createElement("tbody");
+    for (const j of d.jobs) {
+      const lv = j.live, st = lv ? lv.state : "done";
+      const tr = document.createElement("tr");
+      if (logJob === j.jobid) tr.className = "sel";
+      tr.innerHTML = "<td>" + j.jobid + "</td><td class='grow'>" + esc(j.name) + "</td>" +
+        "<td><span class='st " + st + "'>" + (STATE_CN[st] || (lv ? st : "已结束")) + "</span></td>" +
+        "<td>" + (lv ? lv.elapsed : "-") + "</td><td>" + (lv ? lv.node : "-") + "</td>" +
+        "<td>" + (lv && lv.gres ? lv.gres : (j.gpus === 0 ? "CPU" : (j.gpus || "-"))) + "</td>" +
+        "<td>" + (j.submitted || "-") + "</td>" +
+        "<td class='grow' title='" + esc(j.command) + "'>" + esc(j.command || "-") + "</td>" +
+        "<td></td>";
+      const cell = tr.lastElementChild;
+      if (!j.external) {
+        const b1 = document.createElement("button");
+        b1.className = "mini"; b1.textContent = "日志";
+        b1.onclick = () => showLog(j.jobid);
+        cell.appendChild(b1);
+        if (lv) {
+          const b2 = document.createElement("button");
+          b2.className = "mini"; b2.textContent = "取消";
+          b2.style.marginLeft = "5px";
+          b2.onclick = () => cancelJob(j.jobid);
+          cell.appendChild(b2);
+        }
+      }
+      tb.appendChild(tr);
+    }
+    t.appendChild(tb);
+    box.innerHTML = ""; box.appendChild(t);
+  } catch (err) {
+    box.innerHTML = '<div class="empty">读取失败：' + esc(err.message) + '</div>';
+  }
+}
+async function cancelJob(jobid) {
+  if (!confirm("确定取消作业 " + jobid + " ?")) return;
+  try {
+    const d = await api("/api/cancel", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ job: jobid }) });
+    toast(d.ok ? ("已取消 " + jobid) : ("取消失败：" + d.message), d.ok ? "ok" : "bad");
+    loadJobs();
+  } catch (err) { toast("取消失败：" + err.message, "bad"); }
+}
+
+/* ---------------- 日志 ---------------- */
+function showLog(jobid) {
+  logJob = jobid;
+  document.getElementById("logtitle").textContent = "· 作业 " + jobid;
+  if (logTimer) clearInterval(logTimer);
+  refreshLog();
+  logTimer = setInterval(refreshLog, 3000);
+  loadJobs();
+}
+async function refreshLog() {
+  if (!logJob) return;
+  try {
+    const d = await api("/api/log?job=" + encodeURIComponent(logJob));
+    const st = d.status ? ("运行中 " + d.status) : "已结束";
+    document.getElementById("log").textContent =
+      "[" + st + "]\n\n" + (d.out || "(暂无输出)") +
+      (d.nohup ? "\n\n---- nohup 输出 ----\n" + d.nohup : "") +
+      (d.err ? "\n\n---- stderr ----\n" + d.err : "");
+    if (!d.status && logTimer) { clearInterval(logTimer); logTimer = null; }
+  } catch (err) {
+    document.getElementById("log").textContent = "读取日志失败：" + err.message;
+    if (logTimer) { clearInterval(logTimer); logTimer = null; }
+  }
+}
+
+/* ---------------- GPU 状态 ---------------- */
+function barHtml(used, total) {
+  const pct = total ? Math.round(used / total * 100) : 0;
+  const cls = pct >= 90 ? "bad" : (pct >= 60 ? "warn" : "ok");
+  return '<span class="bar"><i class="' + cls + '" style="width:' + pct + '%"></i></span> ' +
+         '<span class="muted">' + used + "/" + total + '</span>';
+}
+function stateCls(s) {
+  s = (s || "").toLowerCase();
+  if (s.startsWith("idle")) return "idle";
+  if (s.startsWith("mix")) return "mix";
+  if (s.startsWith("alloc")) return "alloc";
+  if (s.startsWith("down") || s.startsWith("drain")) return "CD";
+  return "done";
+}
+function tableOr(container, headers, rows, emptyMsg) {
+  const box = document.getElementById(container);
+  if (!rows.length) { box.innerHTML = '<div class="empty">' + emptyMsg + '</div>'; return; }
+  const t = document.createElement("table");
+  t.innerHTML = "<thead><tr>" + headers.map(h => "<th>" + h + "</th>").join("") + "</tr></thead>";
+  const tb = document.createElement("tbody");
+  rows.forEach(r => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = r.map(c => "<td>" + c + "</td>").join("");
+    tb.appendChild(tr);
+  });
+  t.appendChild(tb);
+  box.innerHTML = ""; box.appendChild(t);
+}
+function kpi(k, v) {
+  return '<div class="kpi"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>';
+}
+async function loadStatus() {
+  try {
+    const d = await api("/api/gpu");
+    const s = d.summary;
+    document.getElementById("kpis").innerHTML =
+      kpi("空闲 GPU", s.gpu_free + " <small>/ " + s.gpu_total + " 张</small>") +
+      kpi("运行中任务", s.running_count + " <small>个</small>") +
+      kpi("排队任务", s.pending_count + " <small>个，需 " + s.pending_gpus + " 张卡</small>") +
+      kpi("我的任务", s.mine_running + " 跑 / " + s.mine_pending + " 等") +
+      kpi("节点", s.node_count + " <small>台</small>");
+    document.getElementById("sinfo").textContent =
+      (d.sinfo && d.sinfo.length) ? d.sinfo.join("\n") : "(无)";
+    document.getElementById("statusstamp").textContent = "更新于 " + d.time;
+    document.getElementById("stamp").textContent = d.time;
+    tableOr("nodetable",
+      ["节点", "型号", "GPU 使用", "GPU 空闲", "CPU 空闲", "内存空闲", "状态"],
+      d.nodes.map(n => ["<b>" + esc(n.name) + "</b>", esc(n.model),
+        barHtml(n.gpu_used, n.gpu_total), n.gpu_free, barHtml(n.cpu_used, n.cpu_total),
+        n.mem_free_gb + " G",
+        "<span class='st " + stateCls(n.state) + "'>" + esc(n.state) + "</span>"]),
+      "没有节点信息");
+    tableOr("runningtable", ["作业号", "用户", "任务名", "GPU", "节点", "已运行"],
+      d.running.map(j => [j.jobid, esc(j.user), esc(j.name),
+        j.gpus ? (j.gpus + " 卡") : "(未申请)", esc(j.node), j.elapsed]),
+      "当前没有正在使用 GPU 的任务");
+    tableOr("pendingtable", ["作业号", "用户", "任务名", "GPU", "已等待", "原因", "节点数"],
+      d.pending.map(j => [j.jobid, esc(j.user), esc(j.name),
+        j.gpus ? (j.gpus + " 卡") : "(未申请)", j.waited,
+        "<span class='st PD'>" + esc(j.reason) + "</span>", j.nodes]),
+      "当前没有排队任务，提交即可运行");
+    tableOr("minetable", ["作业号", "分区", "任务名", "状态", "GPU", "已运行", "节点"],
+      d.mine.map(j => [j.jobid, esc(j.partition), esc(j.name),
+        "<span class='st " + j.state + "'>" + (STATE_CN[j.state] || j.state) + "</span>",
+        j.gpus ? (j.gpus + " 卡") : "(未申请)", j.elapsed, esc(j.node)]),
+      "我当前没有任务");
+  } catch (err) {
+    document.getElementById("kpis").innerHTML =
+      '<div class="empty">读取失败：' + esc(err.message) + '</div>';
+  }
+}
+
+/* ---------------- 容量 ---------------- */
+async function loadQuota() {
+  document.getElementById("quotabody").innerHTML = '<div class="empty">读取中…</div>';
+  try {
+    const d = await api("/api/quota");
+    const home = d.home || {}, jfs = d.jfs || {};
+    document.getElementById("qkpis").innerHTML =
+      kpi("已用 / 配额", (home.used || "?") + " <small>/ " + (home.size || "?") + "</small>") +
+      kpi("剩余可用", (home.avail || "?") + " <small></small>") +
+      kpi("使用率", (home.pct != null ? home.pct : "?") + " <small>%</small>") +
+      kpi("共享存储 " + esc(SHARED_STORAGE), (jfs.used || "?") + " <small>/ " + (jfs.size || "?") + "</small>");
+    document.getElementById("quotastamp").textContent = home.fs || "";
+    const cls = home.pct >= 90 ? "bad" : (home.pct >= 75 ? "warn" : "ok");
+    document.getElementById("quotabody").innerHTML =
+      '<div style="font-size:15px;margin-bottom:8px">个人目录 <code>' + esc(ROOT) + '</code></div>' +
+      '<div class="bar" style="width:100%;height:14px"><i class="' + cls +
+      '" style="width:' + (home.pct || 0) + '%"></i></div>' +
+      '<div style="margin-top:8px" class="muted">已用 ' + esc(home.used) + '，剩余 ' +
+      esc(home.avail) + '，配额 ' + esc(home.size) + '（' + (home.pct || 0) + '%）</div>' +
+      '<div class="hint">配额由管理员按账号设定。' +
+      '这里的数字来自 <code>df -h</code>，JuiceFS 会把目录配额反映在 df 上。</div>';
+  } catch (err) {
+    document.getElementById("quotabody").innerHTML =
+      '<div class="empty">读取失败：' + esc(err.message) + '</div>';
+  }
+}
+async function loadUsage() {
+  document.getElementById("usagetable").innerHTML = '<div class="empty">统计中，可能要十几秒…</div>';
+  try {
+    const d = await api("/api/usage");
+    tableOr("usagetable", ["目录", "占用"],
+      (d.rows || []).map(r => [esc(r.name), r.size]), "没有数据");
+  } catch (err) {
+    document.getElementById("usagetable").innerHTML =
+      '<div class="empty">统计失败：' + esc(err.message) + '</div>';
+  }
+}
+
+/* ---------------- 启动 ---------------- */
+loadConfig().then(loadMeta).then(() => { if (ROOT) browse(ROOT); });
+loadJobs();
+setInterval(() => { if (activeTab === "submit") loadJobs(); }, 8000);
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "host": "172.18.144.40",
+  "ssh_port": 9822,
+  "user": "your-username",
+  "ssh_key": "~/.ssh/gpu_console_ed25519",
+  "passphrase_file": "",
+  "ssh_exe": "ssh",
+  "remote_root": "/mnt/jfs/users/your-username",
+  "images_dir": "/mnt/jfs/shared/container-images",
+  "default_image": "pytorch-2.10.0-cuda12.8-cudnn9-runtime.sqsh",
+  "default_python": "",
+  "partition": "ai-cluster",
+  "dataset_dir": "/mnt/jfs/dataset/Image-Fusion/Infrared-and-Visible-Image-Fusion",
+  "shared_storage": "/mnt/jfs",
+  "port": 8765
+}
