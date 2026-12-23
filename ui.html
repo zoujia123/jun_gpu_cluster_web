@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GPU 控制台 · 实验室 AI 集群</title>
 <style>
   :root{
@@ -108,9 +109,86 @@
   .bar i.warn{background:var(--warn)} .bar i.bad{background:var(--bad)}
   .bar i.ok{background:var(--ok)}
   .muted{color:var(--dim)}
+  #tab-status .card>div{overflow-x:auto}
+  .gpu-model{color:#a6c9ff;font-weight:600}
+  .gpu-model.from-node{cursor:help;text-decoration:underline dotted #7086a6;text-underline-offset:4px}
   .upbox{margin-top:10px;display:none}
   .upbox.on{display:block}
   .upbox .line{display:flex;justify-content:space-between;font-size:11px;color:var(--dim)}
+  #tab-quota{--soft:#a6b1c5;font-variant-numeric:tabular-nums}
+  #tab-quota h2{flex-wrap:wrap;color:var(--fg);font-size:13px;text-transform:none;letter-spacing:0;min-height:45px}
+  #tab-quota button:disabled{opacity:.55;cursor:wait}
+  #tab-quota .hint,#tab-quota th,.scan-note{color:var(--soft);font-size:12px;font-weight:400}
+  .scan-note{overflow-wrap:anywhere}
+  .scan-note.failed{color:#ff988e}
+  #quotastamp{color:var(--dim);font-size:11px}
+  #quotaAlert{font-size:12px;font-weight:500;border-radius:5px;padding:3px 9px}
+  #quotaAlert.warn{background:#392e1d;color:#f7c669}
+  #quotaAlert.bad{background:#422326;color:#ff9995}
+  .storage{display:grid;grid-template-columns:minmax(292px,24%) minmax(0,1fr);gap:14px;margin-bottom:14px}
+  #distribution{padding:18px;display:flex;flex-direction:column;align-items:center;gap:18px}
+  .ring{width:174px;height:174px;border-radius:50%;display:grid;place-items:center;background:#303644}
+  .ring>div{width:75%;height:75%;background:var(--panel);border-radius:50%;display:flex;
+    align-items:center;justify-content:center;flex-direction:column;font-size:12px;color:var(--soft)}
+  .ring strong{font-size:20px;font-weight:600;color:var(--fg)}
+  .legend{width:100%;display:grid;gap:9px}
+  .legend div,.tools{display:flex;align-items:center;gap:9px}
+  .legend .label{flex:1;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+  .legend i{width:9px;height:9px;flex:none;border-radius:3px}
+  .tools{padding:10px 14px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+  .tools input[type=search]{width:190px;max-width:100%}
+  .tools select,.tools input[type=checkbox]{width:auto}
+  .tools label{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--soft)}
+  #usageCount{margin-left:auto;font-size:12px}
+  .scrollbox{overflow:auto;max-height:440px}
+  .scrollbox th{position:sticky;top:0;background:var(--panel2);z-index:1}
+  .scrollbox th,.scrollbox td{padding:9px 14px}
+  .scrollbox tr:hover{background:#202632}
+  #usagetable table{table-layout:fixed;min-width:580px}
+  #usagetable th:nth-child(2){width:115px}
+  #usagetable th:nth-child(3){width:34%}
+  #usagetable th:nth-child(4){width:44px}
+  #usagetable td:nth-child(2),#usagetable th:nth-child(2),#largeFiles :is(th,td):last-child{text-align:right}
+  #usagetable td{font-size:13px}
+  #usagetable .branch{display:flex;align-items:center;gap:8px;width:100%;border:0;
+    text-align:left;padding:0;background:none;font:13px/1.5 "Segoe UI","Microsoft YaHei",sans-serif}
+  .branch:hover,.branch[aria-expanded=true]{color:#8fb9ff}
+  .branch span{overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere}
+  .branch b{font-size:11px;color:var(--soft)}
+  .folder{position:relative;width:15px;height:11px;border-radius:2px;flex:none;background:var(--tone)}
+  .folder:before{content:"";position:absolute;top:-2px;width:7px;height:3px;border-radius:2px;background:inherit}
+  .share{display:flex;align-items:center;gap:8px}
+  .share .bar{min-width:40px;flex:1;height:7px}
+  .share span{min-width:54px;text-align:right;color:var(--soft)}
+  #usagetable .retry{padding:0 4px;font-size:15px}
+  #usagetable .child-note{white-space:normal;font-family:inherit;background:var(--bg)}
+  .storage footer{margin-top:auto;padding:10px 14px;border-top:1px solid var(--line)}
+  #largeFiles td{font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+  #largeFiles td:last-child{white-space:nowrap}
+  #largeFiles td:first-child{color:var(--dim);width:50px}
+  #largeFiles td:nth-child(3){color:var(--soft)}
+  @media(max-width:930px){
+    .storage{grid-template-columns:minmax(0,1fr)}
+    #distribution{flex-direction:row;justify-content:center}
+    .legend{max-width:380px}.ring{flex:none}
+    header{flex-wrap:wrap;gap:6px}
+  }
+  @media(max-width:540px){
+    #distribution{flex-direction:column}
+    #tab-quota .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+    #tab-quota .kpi .v{font-size:18px}
+    #stamp{display:none}
+    #usagetable table{min-width:0}
+    #usagetable th:nth-child(2){width:84px}
+    #usagetable th:nth-child(3){width:76px}
+    #usagetable th:nth-child(4){width:32px}
+    #usagetable :is(th,td){font-size:11px;padding:8px 4px}
+    #usagetable .share{flex-direction:column-reverse;gap:3px}
+    #usagetable .share .bar{flex:none;width:54px}
+    #usagetable .branch{font-size:12px;gap:4px}
+    #usagetable .muted{white-space:normal}
+    .tools input[type=search]{flex:1;min-width:110px}
+  }
 </style>
 </head>
 <body>
@@ -240,15 +318,38 @@
 <main id="tab-quota" style="display:none">
   <div class="cards" id="qkpis"></div>
   <section class="card" style="margin-bottom:14px">
-    <h2>个人配额 <span class="host" id="quotastamp"></span></h2>
+    <h2>个人配额 <span id="quotastamp"></span><span class="spacer"></span>
+      <span role="status" id="quotaAlert"></span></h2>
     <div class="body" id="quotabody"><div class="empty">读取中…</div></div>
   </section>
+  <div class="storage">
+    <section class="card">
+      <h2>空间分布 <span class="scan-note">个人目录</span></h2>
+      <div id="distribution"></div>
+    </section>
+    <section class="card">
+      <h2>各目录占用 <span class="spacer"></span>
+        <span class="scan-note" role="status" id="usageStamp"></span>
+        <button id="rescan" onclick="loadUsage('',true)">重新统计</button>
+      </h2>
+      <div class="tools">
+        <input id="usageSearch" type="search" placeholder="搜索当前已展开的目录" aria-label="搜索目录" oninput="renderTree()">
+        <select id="usageSort" aria-label="目录排序" onchange="renderTree()">
+          <option value="size">从大到小</option><option value="small">从小到大</option>
+          <option value="name">名称 A–Z</option><option value="reverse">名称 Z–A</option>
+        </select>
+        <label><input type="checkbox" checked id="showHidden" onchange="renderTree()">显示隐藏目录</label>
+        <span id="usageCount" class="muted"></span>
+      </div>
+      <div class="scrollbox" id="usagetable"></div>
+      <footer class="hint">点击目录展开下一级。占比按上级目录的实际占用计算，筛选不改变占比和环形图。统计结果缓存 10 分钟。</footer>
+    </section>
+  </div>
   <section class="card">
-    <h2>各目录占用
-      <span class="spacer"></span>
-      <button class="mini" onclick="loadUsage()">开始统计（较慢）</button>
-    </h2>
-    <div id="usagetable"><div class="empty">点右上角按钮统计每个目录占了多少。</div></div>
+    <h2>大文件排行 <span class="scan-note">个人目录 · 前 20 个 · 按文件大小</span>
+      <span class="spacer"></span><span class="scan-note" id="fileStamp" role="status"></span>
+      <button id="scanFiles" onclick="loadUsage('',true,true)">扫描大文件</button></h2>
+    <div class="scrollbox" id="largeFiles"></div>
   </section>
 </main>
 
@@ -295,15 +396,21 @@ async function api(path, opts) {
 /* ---------------- 标签 ---------------- */
 function switchTab(name) {
   activeTab = name;
+  updateTabLink();
   document.querySelectorAll(".tab").forEach(t =>
     t.classList.toggle("active", t.dataset.tab === name));
   ["submit", "status", "quota"].forEach(t =>
     document.getElementById("tab-" + t).style.display = t === name ? "" : "none");
   if (name === "status") { loadStatus(); startStatusTimer(); } else stopStatusTimer();
-  if (name === "quota") loadQuota();
+  if (name === "quota") { loadQuota(); loadUsage(); loadUsage("",false,true); }
+}
+function updateTabLink() {
+  const hash = activeTab === "quota" ? "#quota" : activeTab === "status" ? "#"+activeSub : "";
+  history.replaceState(null,"",location.pathname + location.search + hash);
 }
 function switchSub(name) {
   activeSub = name;
+  updateTabLink();
   ["overview", "usage", "queue"].forEach(s =>
     document.getElementById("sub-" + s).classList.toggle("on", s === name));
   ["overview", "usage", "queue"].forEach(s =>
@@ -317,7 +424,7 @@ function stopStatusTimer() { if (statusTimer) { clearInterval(statusTimer); stat
 function refreshAll() {
   if (activeTab === "submit") { loadMeta(); loadJobs(); browse(cur); }
   else if (activeTab === "status") loadStatus();
-  else loadQuota();
+  else { loadQuota(); loadUsage("",true); }
 }
 
 /* ---------------- 文件浏览 ---------------- */
@@ -693,6 +800,21 @@ async function refreshLog() {
 }
 
 /* ---------------- GPU 状态 ---------------- */
+function gpuModelName(value) {
+  return esc((value || "").toUpperCase().replace(/\b(RTX|GTX)[_-]?(?=\d)/g,"$1 "));
+}
+function gpuModelCell(job,pending=false) {
+  if (!job.gpus) return '<span class="muted">—</span>';
+  if (pending || job.state === "PD") {
+    const requested = gpuModelName(job.gpu_requested_model);
+    return '<span class="muted">'+(requested ? "申请 "+requested : "待分配")+'</span>';
+  }
+  if (!job.gpu_model) return '<span class="muted">未知</span>';
+  const inferred = job.gpu_model_source === "node";
+  const note = inferred ? "根据节点 "+job.node+" 的单一 GPU 型号推定" : "来自 Slurm 作业的 GPU 类型";
+  return '<span class="gpu-model'+(inferred ? ' from-node' : '')+'" title="'+esc(note)+'">'+
+    gpuModelName(job.gpu_model)+'</span>';
+}
 function barHtml(used, total) {
   const pct = total ? Math.round(used / total * 100) : 0;
   const cls = pct >= 90 ? "bad" : (pct >= 60 ? "warn" : "ok");
@@ -740,24 +862,24 @@ async function loadStatus() {
     document.getElementById("stamp").textContent = d.time;
     tableOr("nodetable",
       ["节点", "型号", "GPU 使用", "GPU 空闲", "CPU 空闲", "内存空闲", "状态"],
-      d.nodes.map(n => ["<b>" + esc(n.name) + "</b>", esc(n.model),
+      d.nodes.map(n => ["<b>" + esc(n.name) + "</b>", gpuModelName(n.model),
         barHtml(n.gpu_used, n.gpu_total), n.gpu_free, barHtml(n.cpu_used, n.cpu_total),
         n.mem_free_gb + " G",
         "<span class='st " + stateCls(n.state) + "'>" + esc(n.state) + "</span>"]),
       "没有节点信息");
-    tableOr("runningtable", ["作业号", "用户", "任务名", "GPU", "节点", "已运行"],
+    tableOr("runningtable", ["作业号", "用户", "任务名", "GPU 数量", "GPU 型号", "节点", "已运行"],
       d.running.map(j => [j.jobid, esc(j.user), esc(j.name),
-        j.gpus ? (j.gpus + " 卡") : "(未申请)", esc(j.node), j.elapsed]),
+        j.gpus ? (j.gpus + " 卡") : "(未申请)", gpuModelCell(j), esc(j.node), j.elapsed]),
       "当前没有正在使用 GPU 的任务");
-    tableOr("pendingtable", ["作业号", "用户", "任务名", "GPU", "已等待", "原因", "节点数"],
+    tableOr("pendingtable", ["作业号", "用户", "任务名", "GPU 数量", "GPU 型号", "已等待", "原因", "节点数"],
       d.pending.map(j => [j.jobid, esc(j.user), esc(j.name),
-        j.gpus ? (j.gpus + " 卡") : "(未申请)", j.waited,
+        j.gpus ? (j.gpus + " 卡") : "(未申请)", gpuModelCell(j,true), j.waited,
         "<span class='st PD'>" + esc(j.reason) + "</span>", j.nodes]),
       "当前没有排队任务，提交即可运行");
-    tableOr("minetable", ["作业号", "分区", "任务名", "状态", "GPU", "已运行", "节点"],
+    tableOr("minetable", ["作业号", "分区", "任务名", "状态", "GPU 数量", "GPU 型号", "已运行", "节点"],
       d.mine.map(j => [j.jobid, esc(j.partition), esc(j.name),
         "<span class='st " + j.state + "'>" + (STATE_CN[j.state] || j.state) + "</span>",
-        j.gpus ? (j.gpus + " 卡") : "(未申请)", j.elapsed, esc(j.node)]),
+        j.gpus ? (j.gpus + " 卡") : "(未申请)", gpuModelCell(j), j.elapsed, esc(j.node)]),
       "我当前没有任务");
   } catch (err) {
     document.getElementById("kpis").innerHTML =
@@ -767,7 +889,9 @@ async function loadStatus() {
 
 /* ---------------- 容量 ---------------- */
 async function loadQuota() {
-  document.getElementById("quotabody").innerHTML = '<div class="empty">读取中…</div>';
+  const alert = document.getElementById("quotaAlert");
+  alert.textContent = "";
+  alert.className = "";
   try {
     const d = await api("/api/quota");
     const home = d.home || {}, jfs = d.jfs || {};
@@ -777,34 +901,186 @@ async function loadQuota() {
       kpi("使用率", (home.pct != null ? home.pct : "?") + " <small>%</small>") +
       kpi("共享存储 " + esc(SHARED_STORAGE), (jfs.used || "?") + " <small>/ " + (jfs.size || "?") + "</small>");
     document.getElementById("quotastamp").textContent = home.fs || "";
-    const cls = home.pct >= 90 ? "bad" : (home.pct >= 75 ? "warn" : "ok");
+    const cls = home.pct >= 90 ? "bad" : (home.pct >= 80 ? "warn" : "ok");
+    if (home.pct >= 80) {
+      alert.className = cls;
+      alert.textContent = (home.pct >= 90 ? "空间紧张" : "配额提醒") +
+        " · 已用 " + home.pct + "%，剩余 " + home.avail + "，请检查保存模型所需的空间";
+    }
     document.getElementById("quotabody").innerHTML =
-      '<div style="font-size:15px;margin-bottom:8px">个人目录 <code>' + esc(ROOT) + '</code></div>' +
-      '<div class="bar" style="width:100%;height:14px"><i class="' + cls +
-      '" style="width:' + (home.pct || 0) + '%"></i></div>' +
-      '<div style="margin-top:8px" class="muted">已用 ' + esc(home.used) + '，剩余 ' +
-      esc(home.avail) + '，配额 ' + esc(home.size) + '（' + (home.pct || 0) + '%）</div>' +
-      '<div class="hint">配额由管理员按账号设定。' +
-      '这里的数字来自 <code>df -h</code>，JuiceFS 会把目录配额反映在 df 上。</div>';
+      '<div style="overflow-wrap:anywhere;margin-bottom:6px"><code>' + esc(ROOT) + '</code></div>' +
+      '<div class="bar" style="width:100%;height:10px"><i class="' + cls +
+      '" style="width:' + Math.min(100,home.pct || 0) + '%"></i></div>' +
+      '<div class="hint">配额取自 df，目录占用取自 du。两者的统计口径和更新时间可能不同。</div>';
   } catch (err) {
+    document.getElementById("qkpis").innerHTML = "";
+    document.getElementById("quotastamp").textContent = "";
     document.getElementById("quotabody").innerHTML =
       '<div class="empty">读取失败：' + esc(err.message) + '</div>';
   }
 }
-async function loadUsage() {
-  document.getElementById("usagetable").innerHTML = '<div class="empty">统计中，可能要十几秒…</div>';
+const storageEl = id => document.getElementById(id);
+const directories = new Map(), expanded = new Set(), fileScan = {};
+const tones = ["#659bff","#41c9ac","#f1b45b","#af94ff","#f48194"];
+const otherTone = "#738297";
+
+function diskSize(bytes) {
+  const units = ["B","KiB","MiB","GiB","TiB","PiB"];
+  let i = 0;
+  while (bytes >= 1024 && i < units.length-1) { bytes /= 1024; i++; }
+  return Number(bytes.toFixed(i ? 2 : 0)) + " " + units[i];
+}
+function percentage(value) {
+  return value > 0 && value < 0.1 ? "<0.1%" : value.toFixed(1) + "%";
+}
+function scanStatus(state) {
+  const parts = [];
+  if (state.data) parts.push("更新于 " + new Date(state.data.updated*1000).toLocaleString("zh-CN",{hour12:false}));
+  if (state.busy) parts.push(state.data ? "更新中…" : "统计中…");
+  if (state.error) parts.push("统计失败，" + state.error);
+  return parts.join(" · ");
+}
+function renderScan(state,files) {
+  const label = storageEl(files ? "fileStamp" : "usageStamp");
+  label.textContent = scanStatus(state);
+  label.classList.toggle("failed",!!state.error);
+  storageEl(files ? "scanFiles" : "rescan").disabled = state.busy;
+  if (files) {
+    const rows = state.data?.rows || [];
+    tableOr("largeFiles",["排名","文件名","所在目录","大小"],rows.map((r,i) => {
+      const cut = r.name.lastIndexOf("/");
+      return [i+1,esc(r.name.slice(cut+1)),esc(cut < 0 ? "个人目录" : r.name.slice(0,cut)),diskSize(r.bytes)];
+    }), state.data ? "未找到普通文件" : state.busy ? "扫描中…" : "点击「扫描大文件」查找占用最大的模型、数据集或日志。");
+  } else {
+    renderDistribution(state.data);
+    renderTree();
+  }
+}
+async function loadUsage(path="",force=false,files=false) {
+  const state = files ? fileScan : directories.get(path) || {};
+  if (state.busy) return;
+  if (!files) directories.set(path,state);
+  const url = "/api/usage?kind=" + (files ? "files" : "dirs") + "&path=" + encodeURIComponent(path);
+  const paint = () => path ? renderTree() : renderScan(state,files);
+  state.busy = true;
+  state.error = "";
+  paint();
   try {
-    const d = await api("/api/usage");
-    tableOr("usagetable", ["目录", "占用"],
-      (d.rows || []).map(r => [esc(r.name), r.size]), "没有数据");
+    if (!force) {
+      const cached = await api(url+"&mode=peek");
+      if (cached.snapshot) state.data = cached.snapshot;
+      if (files || !cached.stale) return;
+      paint();
+    }
+    state.data = await api(url + (force ? "&mode=refresh" : ""));
   } catch (err) {
-    document.getElementById("usagetable").innerHTML =
-      '<div class="empty">统计失败：' + esc(err.message) + '</div>';
+    state.error = err.message;
+  } finally {
+    state.busy = false;
+    paint();
   }
 }
 
+// du 总量还包括当前目录本身和直接存放在其中的文件。
+function storageRows(data) {
+  const rows = data.rows.map((row,i) => ({...row,tone:tones[i] || otherTone}));
+  const own = data.total - rows.reduce((n,r) => n+r.bytes,0);
+  if (own > 0) rows.push({name:"本层文件及目录开销",bytes:own,own:true,tone:otherTone});
+  return rows;
+}
+function renderDistribution(data) {
+  const box = storageEl("distribution");
+  if (!data) {
+    box.textContent = directories.get("")?.busy ? "正在统计个人目录…" : "暂无统计结果";
+    return;
+  }
+  const rows = storageRows(data);
+  const legend = rows.filter(r => r.tone !== otherTone);
+  const rest = rows.filter(r => r.tone === otherTone);
+  if (rest.length) legend.push({name:rest.length === 1 ? rest[0].name : "其他",
+    bytes:rest.reduce((sum,r) => sum+r.bytes,0),tone:otherTone});
+  let end = 0;
+  const stops = legend.map(r => {
+    const start = end;
+    end += r.bytes / (data.total || 1) * 100;
+    return r.tone+" "+start+"% "+end+"%";
+  });
+  const style = data.total ? "background:conic-gradient("+stops.join(",")+")" : "";
+  box.innerHTML = '<div class="ring" style="'+style+'"><div><strong>'+diskSize(data.total)+
+    '</strong>目录总占用</div></div><div class="legend">'+legend.map(r =>
+    '<div><i style="background:'+r.tone+'"></i><span class="label" title="'+esc(r.name)+'">'+
+    esc(r.name)+'</span><span>'+diskSize(r.bytes)+'</span></div>').join("")+'</div>';
+}
+
+function renderTree() {
+  const box = storageEl("usagetable"), root = directories.get("");
+  if (!root?.data) {
+    box.innerHTML = '<div class="empty">'+(root?.busy ? "正在统计所有一级目录…" : "请重新统计")+'</div>';
+    return;
+  }
+  const search = storageEl("usageSearch").value.trim().toLowerCase();
+  const showHidden = storageEl("showHidden").checked;
+  const sort = storageEl("usageSort").value;
+  const compare = (a,b) => {
+    if (sort === "size") return b.bytes-a.bytes;
+    if (sort === "small") return a.bytes-b.bytes;
+    return a.name.localeCompare(b.name,"zh-CN",{numeric:true}) * (sort === "name" ? 1 : -1);
+  };
+  const paths = [];
+  function branch(parent,depth) {
+    const data = directories.get(parent).data;
+    const rows = storageRows(data).filter(r => showHidden || !r.name.startsWith(".")).sort(compare);
+    let html = "";
+    for (const r of rows) {
+      const path = parent ? parent+"/"+r.name : r.name;
+      const open = !r.own && expanded.has(path);
+      const child = open && directories.get(path);
+      const nested = child?.data ? branch(path,depth+1) : "";
+      if (search && !path.toLowerCase().includes(search) && !nested) continue;
+      const index = paths.push(path)-1;
+      const pct = data.total ? 100*r.bytes/data.total : 0;
+      const name = r.own ? '<span class="muted">'+r.name+'</span>' :
+        '<button class="branch" data-open="'+index+'" aria-expanded="'+open+'" title="'+esc(path)+'">'+
+        '<b>'+(open ? "▾" : "▸")+'</b><i class="folder" style="--tone:'+r.tone+'"></i><span>'+esc(r.name)+'</span></button>';
+      const refresh = open ? '<button class="retry" aria-label="重新统计此目录" title="重新统计此目录" data-refresh="'+index+'" '+
+        (child?.busy ? "disabled" : "")+'>↻</button>' : "";
+      html += '<tr><td style="padding-left:min('+Math.min(14+depth*20,130)+'px,12vw)">'+name+'</td><td>'+diskSize(r.bytes)+
+        '</td><td><div class="share"><div class="bar"><i style="background:'+r.tone+';width:'+pct+
+        '%"></i></div><span>'+esc(percentage(pct))+'</span></div></td><td>'+refresh+'</td></tr>';
+      if (child) {
+        const detail = child.data ? " · 本次统计 "+diskSize(child.data.total)+
+          (child.data.rows.length ? "" : " · 无子目录") : "";
+        html += '<tr><td colspan="4" class="child-note scan-note '+(child.error ? "failed" : "")+'">'+
+          esc(scanStatus(child)+detail)+'</td></tr>'+nested;
+      }
+    }
+    return html;
+  }
+  const body = branch("",0);
+  storageEl("usageCount").textContent = root.data.rows.length+" 个一级目录";
+  box.innerHTML = body ? '<table><thead><tr><th>目录</th><th>占用空间</th><th>占上级目录</th><th></th></tr></thead><tbody>'+
+    body+'</tbody></table>' : '<div class="empty">'+(root.data.rows.length ? "无匹配目录" : "目录为空")+'</div>';
+  box.onclick = event => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    if (button.dataset.refresh != null) return loadUsage(paths[button.dataset.refresh],true);
+    const path = paths[button.dataset.open];
+    if (expanded.has(path)) expanded.delete(path);
+    else { expanded.add(path); loadUsage(path); }
+    renderTree();
+  };
+}
+
 /* ---------------- 启动 ---------------- */
-loadConfig().then(loadMeta).then(() => { if (ROOT) browse(ROOT); });
+loadConfig().then(() => {
+  if (location.hash === "#quota") switchTab("quota");
+  if (["#overview","#usage","#queue"].includes(location.hash)) {
+    const sub = location.hash.slice(1);
+    switchTab("status");
+    switchSub(sub);
+  }
+  return loadMeta();
+}).then(() => { if (ROOT) browse(ROOT); });
 loadJobs();
 setInterval(() => { if (activeTab === "submit") loadJobs(); }, 8000);
 </script>

@@ -297,7 +297,7 @@ def _ssh_args(remote_cmd: str):
         ENV = _make_env()
     return [
         SSH_EXE, "-T",
-        "-p", SSH_PORT,
+        "-p", str(SSH_PORT),
         "-i", KEY,
         "-o", "IdentitiesOnly=yes",
         "-o", "PreferredAuthentications=publickey,password,keyboard-interactive",
@@ -462,12 +462,26 @@ echo "@END"
 """
 
 
-def gpu_count_of(gres: str) -> int:
-    """从 'gres/gpu:2' / 'gres/gpu:v100:8' 里取出卡数。"""
-    if not gres:
-        return 0
-    m = re.search(r"gres/gpu(?::[A-Za-z0-9_-]+)?:(\d+)", gres)
-    return int(m.group(1)) if m else 0
+def gpu_resources(gres):
+    """解析节点 gpu:v100:8(S:0-1) 和作业 gres/gpu:1，保留未指定的型号。"""
+    return [(model, int(count)) for model, count in re.findall(
+        r"(?:^|,)(?:gres/)?gpu:(?:([A-Za-z0-9_.-]+):)?(\d+)(?=\(|,|$)", gres or ""
+    )]
+
+
+def job_gpu_info(gres, node, state, node_models):
+    resources = gpu_resources(gres)
+    count = sum(n for _, n in resources)
+    models = dict.fromkeys(model for model, _ in resources)
+    requested = " / ".join(models) if "" not in models else ""
+    model = source = ""
+    if count and state in ("R", "CG", "S"):
+        if requested:
+            model, source = requested, "job"
+        elif node in node_models:
+            model, source = node_models[node], "node"
+    return {"gpus": count, "gpu_model": model, "gpu_model_source": source,
+            "gpu_requested_model": requested}
 
 
 def script_quota() -> str:
@@ -481,16 +495,66 @@ echo "@END"
 """ % (q(ROOT), q(SHARED_STORAGE))
 
 
-def script_usage() -> str:
-    """逐个子目录占用（比较慢，按需调用）。"""
-    return """
-cd %s || exit 0
-for d in ./*/ .[!.]*/ ; do
-    [ -e "$d" ] || continue
-    du -sh "$d" 2>/dev/null
-done | sort -hr | head -25
-echo "@END"
-""" % q(ROOT)
+USAGE_TTL = 600
+_usage_cache = {}
+_scan_lock = threading.Lock()
+
+
+def script_usage(path="", files=False):
+    """只在个人目录内扫描，不跟随符号链接。用 NUL 分隔，保留文件名里的空格和换行。"""
+    commands = ["set -eo pipefail", "unset CDPATH", "export LC_ALL=C", "cd -P -- " + q(ROOT)]
+    if path:
+        for part in path.split("/"):
+            if part in ("", ".", "..") or "\0" in part:
+                raise ValueError("请选择个人目录下的相对路径")
+            name = q("./" + part)
+            commands.append('if [ -L %s ]; then echo "不能统计符号链接" >&2; exit 1; fi' % name)
+            commands.append("cd -P -- " + name)
+    if files:
+        commands.append(r"find . -xdev -type f -printf '%s\t%P\0' | sort -z -nr | sed -z -n '1,20p'")
+    else:
+        commands.append("du -x -B1 --null --max-depth=1 .")
+    return "\n".join(commands) + "\n"
+
+
+def scan_usage(path, files):
+    code, out, err = remote(script_usage(path, files), timeout=240)
+    if code:
+        raise RuntimeError(err.strip()[:500] or "统计未完成，请重试")
+    rows = []
+    total = None
+    for record in out.split("\0"):
+        if not record:
+            continue
+        size, name = record.split("\t", 1)
+        if not files and name == ".":
+            total = int(size)
+        else:
+            rows.append({"name": name if files else name.removeprefix("./"), "bytes": int(size)})
+    if not files and total is None:
+        raise RuntimeError("未读取到目录总量")
+    rows.sort(key=lambda row: row["bytes"], reverse=True)
+    return {"rows": rows, "total": total, "updated": time.time()}
+
+
+def usage_result(path="", files=False, mode=""):
+    """先允许页面取旧快照。串行执行远端扫描，相同目录的并发请求复用结果。"""
+    key = (files, path)
+    previous = _usage_cache.get(key)
+    if mode == "peek":
+        return {"snapshot": previous,
+                "stale": not previous or time.time() - previous["updated"] >= USAGE_TTL}
+    with _scan_lock:
+        cached = _usage_cache.get(key)
+        if (cached and time.time() - cached["updated"] < USAGE_TTL
+                and (mode != "refresh" or cached is not previous)):
+            return cached
+        result = scan_usage(path, files)
+        if key not in _usage_cache and len(_usage_cache) >= 64:
+            oldest = min(_usage_cache, key=lambda k: _usage_cache[k]["updated"])
+            del _usage_cache[oldest]
+        _usage_cache[key] = result
+        return result
 
 
 def script_mkdir(path: str) -> str:
@@ -553,7 +617,9 @@ class Handler(BaseHTTPRequestHandler):
             elif parsed.path == "/api/quota":
                 self._json(self.api_quota())
             elif parsed.path == "/api/usage":
-                self._json(self.api_usage())
+                self._json(usage_result(query.get("path", [""])[0],
+                                        query.get("kind", [""])[0] == "files",
+                                        query.get("mode", [""])[0]))
             elif parsed.path == "/api/log":
                 self._json(self.api_log(query.get("job", [""])[0]))
             else:
@@ -940,17 +1006,6 @@ echo "JOBID=${jid%%;*}"
             return {"error": (err or out or "读不到配额信息").strip()}
         return data
 
-    def api_usage(self):
-        code, out, err = remote(script_usage(), timeout=240)
-        rows = []
-        for line in out.splitlines():
-            if not line.strip() or line.startswith("@"):
-                continue
-            parts = line.split(None, 1)
-            if len(parts) == 2:
-                rows.append({"size": parts[0], "name": parts[1].rstrip("/")})
-        return {"rows": rows, "error": None if rows else (err or "").strip()}
-
     def api_shutdown(self):
         """让「关闭GPU控制台.cmd」能一键停掉服务。"""
         threading.Thread(target=_shutdown_later, daemon=True).start()
@@ -972,6 +1027,7 @@ echo "JOBID=${jid%%;*}"
 
         # ---- 节点 ----
         nodes = []
+        node_models = {}
         for line in raw.get("NODES", []):
             if "NodeName=" not in line:
                 continue
@@ -981,12 +1037,13 @@ echo "JOBID=${jid%%;*}"
                     k, v = tok.split("=", 1)
                     f[k] = v
             name = f.get("NodeName", "?")
-            gres = f.get("Gres", "")
-            model, gpu_total = "-", 0
-            if gres:
-                parts = gres.split(":")
-                if len(parts) >= 3:
-                    model, gpu_total = parts[1], int(parts[2] or 0)
+            resources = gpu_resources(f.get("Gres"))
+            gpu_total = sum(n for _, n in resources)
+            models = dict.fromkeys(model or "未知" for model, _ in resources)
+            model = " / ".join(models) or "-"
+            # 只有节点全部 GPU 型号一致时，才可补全只申请卡数的作业。
+            if len(models) == 1 and "未知" not in models:
+                node_models[name] = model
             gpu_used = 0
             for item in f.get("AllocTRES", "").split(","):
                 if item.startswith("gres/gpu="):
@@ -1014,7 +1071,7 @@ echo "JOBID=${jid%%;*}"
                 "mem_free_gb": max(mem_total - mem_used, 0) // 1024,
             })
 
-        def parse_jobs(lines, fields):
+        def parse_jobs(lines, fields, default_state=""):
             items = []
             for line in lines:
                 if not line.strip():
@@ -1023,14 +1080,15 @@ echo "JOBID=${jid%%;*}"
                 if len(parts) < len(fields):
                     parts += [""] * (len(fields) - len(parts))
                 rec = dict(zip(fields, parts))
-                rec["gpus"] = gpu_count_of(rec.get("gres", ""))
+                rec.update(job_gpu_info(rec["gres"], rec.get("node"),
+                                        rec.get("state", default_state), node_models))
                 items.append(rec)
             return items
 
         running = parse_jobs(raw.get("RUNNING", []),
-                             ["jobid", "user", "name", "gres", "node", "elapsed", "nodes"])
+                             ["jobid", "user", "name", "gres", "node", "elapsed", "nodes"], "R")
         pending = parse_jobs(raw.get("PENDING", []),
-                             ["jobid", "user", "name", "gres", "waited", "reason", "nodes"])
+                             ["jobid", "user", "name", "gres", "waited", "reason", "nodes"], "PD")
         mine = parse_jobs(raw.get("MINE", []),
                           ["jobid", "partition", "name", "state", "gres", "elapsed", "node"])
 
